@@ -1,0 +1,6 @@
+"dist/" 
+"build/" 
+"*.exe" 
+"*.pkg" 
+"node_modules/" 
+".DS_Store" 

@@ -1,0 +1,1341 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>米家插座控制台</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+/* ══════════════════════════════════════════════════
+   设计语言：借鉴 WPF UI / Fluent Design / Windows 11
+   参考框架：HandyControl · WPF UI · MaterialDesignInXAML
+   圆角 · 微妙阴影 · 清晰层级 · 留白 · 浅色主题
+   ══════════════════════════════════════════════════ */
+
+:root {
+  --bg-base:        #f3f3f3;
+  --bg-layer:       #ffffff;
+  --bg-card:        #ffffff;
+  --bg-sidebar:     #f9f9f9;
+  --bg-hover:       #e8e8e8;
+  --bg-active:      #e5e5e5;
+  --bg-input:       #ffffff;
+  --bg-modal-mask:  rgba(0,0,0,0.3);
+
+  --border:         #e0e0e0;
+  --border-focus:   #005fb8;
+  --divider:        #ebebeb;
+
+  --accent:         #005fb8;
+  --accent-hover:   #004c95;
+  --accent-light:   #def0ff;
+
+  --green:          #0f7b0f;
+  --green-light:    #d4f5d4;
+  --red:            #c42b1c;
+  --red-light:      #fcdcdc;
+  --yellow:         #9d5d00;
+  --yellow-light:   #fff4ce;
+
+  --text-primary:   #1a1a1a;
+  --text-secondary: #616161;
+  --text-tertiary:  #8a8a8a;
+  --text-disabled:  #a0a0a0;
+  --text-on-accent: #ffffff;
+
+  --radius-sm:  4px;
+  --radius-md:  8px;
+  --radius-lg:  12px;
+  --radius-xl:  16px;
+
+  --shadow-sm:  0 1px 2px rgba(0,0,0,0.06);
+  --shadow-md:  0 2px 8px rgba(0,0,0,0.08);
+  --shadow-lg:  0 8px 24px rgba(0,0,0,0.12);
+  --shadow-xl:  0 16px 48px rgba(0,0,0,0.16);
+
+  --sidebar-w:   260px;
+  --transition:  0.15s ease;
+  --font-size-base: 14px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  background: var(--bg-base);
+  color: var(--text-primary);
+  font-family: 'Segoe UI Variable', 'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei', system-ui, sans-serif;
+  height: 100%;
+  overflow: hidden;
+  font-size: var(--font-size-base);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+body { display: flex; }
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #c8c8c8; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #a0a0a0; }
+* { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+input, textarea { -webkit-user-select: text; user-select: text; }
+
+/* ═══════════ SIDEBAR ═══════════ */
+#sidebar {
+  width: var(--sidebar-w);
+  min-width: var(--sidebar-w);
+  height: 100%;
+  background: var(--bg-sidebar);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.sidebar-header { padding: 20px 16px 16px; border-bottom: 1px solid var(--divider); }
+.sidebar-header h1 {
+  font-size: 15px; font-weight: 700; color: var(--text-primary);
+  display: flex; align-items: center; gap: 10px;
+}
+.sidebar-header .logo-icon {
+  width: 28px; height: 28px;
+  background: linear-gradient(135deg, var(--accent), #6b5ce7);
+  border-radius: 7px;
+  display: flex; align-items: center; justify-content: center;
+  color: white; font-size: 14px; flex-shrink: 0;
+}
+.sidebar-header p { font-size: 12px; color: var(--text-tertiary); margin-top: 2px; padding-left: 38px; }
+
+.device-list-title { font-size: 12px; font-weight: 600; color: var(--text-tertiary); padding: 14px 16px 8px; }
+#deviceList { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 0 6px 6px; }
+
+.dev-item {
+  padding: 10px 12px; border-radius: var(--radius-md); cursor: pointer;
+  margin-bottom: 2px; border: 1px solid transparent;
+  transition: background var(--transition), border-color var(--transition);
+  position: relative;
+}
+.dev-item:hover { background: var(--bg-hover); }
+.dev-item.active { background: var(--accent-light); border-color: var(--accent); }
+.dev-name {
+  font-size: 13px; font-weight: 600; color: var(--text-primary);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  display: flex; align-items: center; gap: 8px;
+}
+.dev-sub { font-size: 11px; color: var(--text-tertiary); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 18px; }
+.dev-pwr { font-size: 12px; font-weight: 700; color: var(--accent); position: absolute; right: 12px; top: 12px; font-variant-numeric: tabular-nums; }
+.dev-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.dev-dot-on  { background: var(--green); box-shadow: 0 0 0 2px var(--green-light); }
+.dev-dot-off { background: var(--text-disabled); }
+
+.dev-auto-row { display: flex; align-items: center; gap: 6px; margin-top: 4px; padding-left: 18px; }
+.dev-auto-row label { font-size: 11px; color: var(--text-tertiary); cursor: pointer; }
+
+/* ─── Mini Toggle（侧栏自动连接开关）─── */
+.mini-toggle { position: relative; width: 30px; height: 16px; flex-shrink: 0; display: inline-block; }
+.mini-toggle input { opacity: 0; width: 0; height: 0; position: absolute; }
+.mini-toggle-slider {
+  position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+  background: #c8c8c8; border-radius: 16px;
+  cursor: pointer; transition: 0.2s;
+}
+.mini-toggle-slider:before {
+  content: ''; position: absolute; width: 12px; height: 12px;
+  left: 2px; bottom: 2px; background: white; border-radius: 50%;
+  transition: 0.2s; box-shadow: 0 1px 2px rgba(0,0,0,0.15);
+}
+.mini-toggle input:checked + .mini-toggle-slider { background: var(--accent); }
+.mini-toggle input:checked + .mini-toggle-slider:before { transform: translateX(14px); }
+
+.add-btn {
+  margin: 6px 8px 10px; padding: 9px;
+  border: 1px dashed var(--border); border-radius: var(--radius-md);
+  background: transparent; color: var(--text-secondary); font-size: 13px;
+  cursor: pointer; transition: all var(--transition);
+  display: flex; align-items: center; justify-content: center; gap: 6px; font-family: inherit;
+}
+.add-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-light); }
+
+/* ═══════════ MAIN ═══════════ */
+#main { flex: 1; overflow-y: auto; overflow-x: hidden; min-width: 0; height: 100%; background: var(--bg-base); }
+.topbar {
+  display: flex; align-items: center; gap: 8px;
+  padding: 12px 24px; background: var(--bg-layer);
+  border-bottom: 1px solid var(--divider); flex-wrap: wrap;
+}
+.topbar-title { font-size: 16px; font-weight: 700; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topbar-status { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); margin-right: 8px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.dot-ok  { background: var(--green); box-shadow: 0 0 0 2px var(--green-light); }
+.dot-err { background: var(--red); box-shadow: 0 0 0 2px var(--red-light); }
+.dot-idle{ background: var(--text-disabled); }
+.main-content { padding: 20px 24px 24px; }
+
+/* ═══════════ CARDS ═══════════ */
+.card {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: 20px;
+  margin-bottom: 16px; box-shadow: var(--shadow-sm);
+}
+.card-title { font-size: 13px; font-weight: 700; color: var(--text-secondary); margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+.card-icon {
+  width: 20px; height: 20px; background: var(--accent-light);
+  border-radius: var(--radius-sm); display: flex; align-items: center;
+  justify-content: center; font-size: 11px; flex-shrink: 0;
+}
+
+/* ═══════════ METRICS ═══════════ */
+.metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+.metric-card {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: 16px; min-width: 0;
+  box-shadow: var(--shadow-sm); transition: box-shadow var(--transition);
+}
+.metric-card:hover { box-shadow: var(--shadow-md); }
+.metric-label { font-size: 12px; color: var(--text-secondary); margin-bottom: 8px; font-weight: 500; }
+.metric-val { font-size: 32px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; color: var(--text-primary); }
+.metric-unit { font-size: 11px; color: var(--text-tertiary); margin-top: 4px; }
+.metric-sub { font-size: 11px; color: var(--text-tertiary); margin-top: 6px; }
+
+/* ═══════════ SWITCH（主开关按钮）═══════════ */
+.switch-wrap { display: flex; align-items: center; gap: 12px; }
+.toggle { position: relative; width: 48px; height: 24px; flex-shrink: 0; }
+.toggle input { opacity: 0; width: 0; height: 0; position: absolute; }
+.toggle-slider {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: #c8c8c8; border-radius: 24px;
+  cursor: pointer; transition: 0.25s;
+}
+.toggle-slider:before {
+  content: ''; position: absolute; width: 16px; height: 16px;
+  left: 4px; bottom: 4px; background: white; border-radius: 50%;
+  transition: 0.25s; box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+}
+.toggle input:checked + .toggle-slider { background: var(--accent); }
+.toggle input:checked + .toggle-slider:before { transform: translateX(24px); }
+.toggle input:disabled + .toggle-slider { opacity: 0.4; cursor: not-allowed; }
+
+/* ═══════════ CHART ═══════════ */
+.chart-tabs { display: flex; gap: 4px; margin-bottom: 14px; flex-wrap: wrap; }
+.chart-tab {
+  padding: 5px 14px; border-radius: var(--radius-sm); font-size: 12px; font-weight: 600;
+  border: 1px solid var(--border); background: var(--bg-layer);
+  color: var(--text-secondary); cursor: pointer; transition: all var(--transition); font-family: inherit;
+}
+.chart-tab:hover { background: var(--bg-hover); }
+.chart-tab.active { background: var(--accent); border-color: var(--accent); color: var(--text-on-accent); }
+.chart-wrap {
+  position: relative; height: 240px; background: #fafafa;
+  border-radius: var(--radius-md); padding: 8px;
+  /* 确保 canvas 不被 CSS zoom 缩糊 */
+  image-rendering: -webkit-optimize-contrast;
+}
+
+/* ═══════════ STATS ═══════════ */
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.stat-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 14px 16px; box-shadow: var(--shadow-sm); }
+.stat-title { font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+.stat-row { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--divider); }
+.stat-row:last-child { border-bottom: none; }
+.stat-key { font-size: 12px; color: var(--text-secondary); }
+.stat-v { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stat-v.max { color: var(--red); }
+.stat-v.min { color: var(--green); }
+.stat-v.avg { color: var(--accent); }
+.stat-empty { font-size: 12px; color: var(--text-tertiary); text-align: center; padding: 8px 0; }
+
+/* ═══════════ BUTTONS ═══════════ */
+.btn {
+  border: none; border-radius: var(--radius-sm); cursor: pointer;
+  font-size: 12px; font-weight: 600; padding: 6px 16px;
+  transition: all var(--transition); white-space: nowrap; flex-shrink: 0; font-family: inherit;
+}
+.btn:active { transform: scale(0.98); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+.btn-primary { background: var(--accent); color: var(--text-on-accent); border: 1px solid var(--accent); }
+.btn-primary:hover { background: var(--accent-hover); }
+.btn-danger { background: var(--bg-layer); color: var(--red); border: 1px solid var(--border); }
+.btn-danger:hover { background: var(--red-light); border-color: var(--red); }
+.btn-secondary { background: var(--bg-layer); color: var(--text-primary); border: 1px solid var(--border); }
+.btn-secondary:hover { background: var(--bg-hover); }
+.btn-sm { padding: 5px 12px; font-size: 12px; }
+
+/* ═══════════ SETTING BTN（齿轮图标）═══════════ */
+.settings-btn {
+  background: none; border: 1px solid transparent; cursor: pointer;
+  width: 32px; height: 32px; border-radius: var(--radius-sm);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--text-tertiary); font-size: 16px;
+  transition: all var(--transition);
+}
+.settings-btn:hover { background: var(--bg-hover); color: var(--text-secondary); border-color: var(--border); }
+
+/* ═══════════ MODAL ═══════════ */
+.modal-overlay {
+  display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  background: var(--bg-modal-mask);
+  z-index: 100; align-items: center; justify-content: center;
+}
+.modal-overlay.show { display: flex; }
+.modal {
+  background: var(--bg-layer); border: 1px solid var(--border);
+  border-radius: var(--radius-xl); padding: 28px;
+  width: min(480px, 90%); max-height: 85%; overflow-y: auto; box-shadow: var(--shadow-xl);
+}
+.modal h2 { font-size: 18px; font-weight: 700; margin-bottom: 20px; color: var(--text-primary); }
+.form-group { margin-bottom: 16px; }
+.form-group label { font-size: 12px; color: var(--text-secondary); display: block; margin-bottom: 6px; font-weight: 600; }
+.form-group input[type=text] {
+  width: 100%; background: var(--bg-input); border: 1px solid var(--border);
+  border-radius: var(--radius-md); color: var(--text-primary); font-size: 13px;
+  padding: 9px 12px; transition: border-color 0.2s; font-family: inherit;
+}
+.form-group input[type=text]:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.form-group input[type=text]::placeholder { color: var(--text-disabled); }
+.modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--divider); }
+.modal-alert { font-size: 12px; padding: 10px 14px; border-radius: var(--radius-md); margin-top: 12px; display: none; }
+.alert-err { background: var(--red-light); color: var(--red); border: 1px solid #f0b0b0; }
+.alert-ok  { background: var(--green-light); color: var(--green); border: 1px solid #a0d8a0; }
+
+/* ═══════════ 设置面板样式 ═══════════ */
+.setting-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 0; border-bottom: 1px solid var(--divider);
+}
+.setting-row:last-child { border-bottom: none; }
+.setting-label { display: flex; flex-direction: column; gap: 2px; }
+.setting-label span:first-child { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+.setting-label span:last-child { font-size: 11px; color: var(--text-tertiary); }
+.setting-control { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.setting-value {
+  font-size: 13px; font-weight: 600; color: var(--accent);
+  min-width: 42px; text-align: right; font-variant-numeric: tabular-nums;
+}
+
+/* Range slider */
+input[type=range] {
+  -webkit-appearance: none; appearance: none;
+  width: 140px; height: 4px; background: var(--border);
+  border-radius: 2px; outline: none;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 16px; height: 16px; background: var(--accent);
+  border-radius: 50%; cursor: pointer;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+}
+
+/* Select */
+.setting-select {
+  background: var(--bg-input); border: 1px solid var(--border);
+  border-radius: var(--radius-md); color: var(--text-primary);
+  font-size: 12px; padding: 5px 10px; font-family: inherit;
+  cursor: pointer; outline: none;
+}
+.setting-select:focus { border-color: var(--accent); }
+
+/* Number Input */
+.setting-num-input {
+  width: 56px; background: var(--bg-input); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); color: var(--text-primary);
+  font-size: 12px; padding: 4px 6px; font-family: inherit;
+  text-align: center; outline: none;
+  -moz-appearance: textfield;
+}
+.setting-num-input::-webkit-outer-spin-button,
+.setting-num-input::-webkit-inner-spin-button {
+  -webkit-appearance: none; margin: 0;
+}
+.setting-num-input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+
+/* ═══════════ LOG ═══════════ */
+.log-box {
+  background: #fafafa; border: 1px solid var(--border); border-radius: var(--radius-md);
+  font-size: 12px; font-family: 'Cascadia Code', 'Consolas', monospace;
+  height: 120px; overflow-y: auto; padding: 10px 12px; color: var(--text-secondary);
+}
+.log-line { padding: 2px 0; }
+.log-ok  { color: var(--green); }
+.log-err { color: var(--red); }
+.log-info{ color: var(--accent); }
+
+/* ═══════════ EMPTY ═══════════ */
+#emptyState {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  height: 70%; gap: 12px; color: var(--text-tertiary);
+}
+#emptyState .icon { font-size: 56px; opacity: 0.5; }
+#emptyState h2 { font-size: 18px; color: var(--text-secondary); font-weight: 600; }
+#emptyState p { font-size: 13px; }
+
+/* ═══ 紧凑模式 ═══ */
+body.compact .sidebar-header { padding: 14px 14px 10px; }
+body.compact .device-list-title { padding: 8px 14px 5px; }
+body.compact .card { padding: 14px 16px; margin-bottom: 10px; }
+body.compact .metric-card { padding: 12px; }
+body.compact .metrics { gap: 8px; margin-bottom: 10px; }
+body.compact .chart-wrap { height: 180px; }
+body.compact .metric-val { font-size: 24px; }
+body.compact .main-content { padding: 12px 16px 16px; }
+body.compact .topbar { padding: 8px 16px; }
+
+/* ═══ 响应式 ═══ */
+@media (max-width: 900px) { .metrics { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 600px) { .metrics { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<!-- ══════════ SIDEBAR ══════════ -->
+<div id="sidebar">
+  <div class="sidebar-header">
+    <h1>
+      <span class="logo-icon">⚡</span>
+      米家插座控制台
+    </h1>
+    <p>实时监控 · 多设备管理</p>
+  </div>
+  <div class="device-list-title">我的设备</div>
+  <div id="deviceList"></div>
+  <button class="add-btn" onclick="openAddModal()">
+    <span>＋</span> 添加新设备
+  </button>
+</div>
+
+<!-- ══════════ MAIN ══════════ -->
+<div id="main">
+  <div id="emptyState">
+    <div class="icon">🔌</div>
+    <h2>暂无设备</h2>
+    <p>点击左下角「添加新设备」开始使用</p>
+    <button class="btn btn-primary" onclick="openAddModal()" style="margin-top:8px">添加设备</button>
+  </div>
+
+  <div id="devicePanel" style="display:none">
+    <div class="topbar">
+      <div class="topbar-title" id="panelTitle">插座</div>
+      <div class="topbar-status">
+        <span class="dot dot-idle" id="connDot"></span>
+        <span id="connTxt">未连接</span>
+      </div>
+      <button class="settings-btn" onclick="openSettingsModal()" title="设置">⚙</button>
+      <button class="btn btn-sm btn-secondary" onclick="openRenameModal()" id="renameBtn">重命名</button>
+      <button class="btn btn-sm btn-primary"   id="connectBtn"  onclick="doConnectActive()">连接</button>
+      <button class="btn btn-sm btn-secondary" id="disconnectBtn" onclick="doDisconnectActive()" style="display:none">断开</button>
+      <button class="btn btn-sm btn-danger"    onclick="doDeleteDevice()">删除</button>
+    </div>
+
+    <div class="main-content">
+      <div class="metrics">
+        <div class="metric-card">
+          <div class="metric-label">⚡ 实时功率</div>
+          <div class="metric-val" id="mPower">—</div>
+          <div class="metric-unit">瓦特 (W)</div>
+          <div class="metric-sub" id="mPowerStatus">等待...</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">🌡 温度</div>
+          <div class="metric-val" id="mTemp">—</div>
+          <div class="metric-unit">°C</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">🔋 累计用电</div>
+          <div class="metric-val" id="mEnergy" style="font-size:24px">—</div>
+          <div class="metric-unit">kWh</div>
+        </div>
+        <div class="metric-card" style="display:flex;flex-direction:column;justify-content:center">
+          <div class="metric-label" style="margin-bottom:12px">💡 开关控制</div>
+          <div class="switch-wrap">
+            <label class="toggle">
+              <input type="checkbox" id="switchToggle" onchange="doSwitch(this.checked)" disabled>
+              <span class="toggle-slider"></span>
+            </label>
+            <span id="switchLabel" style="font-size:13px;font-weight:600">—</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span class="card-icon">📈</span>
+          功率历史
+        </div>
+        <div class="chart-tabs">
+          <button class="chart-tab active" data-range="10min" onclick="setChartRange(this,'10min')">近10分钟</button>
+          <button class="chart-tab" data-range="1h"   onclick="setChartRange(this,'1h')">近1小时</button>
+          <button class="chart-tab" data-range="6h"   onclick="setChartRange(this,'6h')">近6小时</button>
+          <button class="chart-tab" data-range="24h"  onclick="setChartRange(this,'24h')">近24小时</button>
+          <button class="chart-tab" data-range="7d"   onclick="setChartRange(this,'7d')">近7天</button>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="powerChart"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span class="card-icon">📊</span>
+          统计摘要
+        </div>
+        <div class="stats-grid" id="statsGrid">
+          <div class="stat-empty">连接后自动统计...</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span class="card-icon">📋</span>
+          操作日志
+        </div>
+        <div class="log-box" id="logBox"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ ADD MODAL ══════════ -->
+<div class="modal-overlay" id="addModal">
+  <div class="modal">
+    <h2>🔌 添加新设备</h2>
+    <div class="form-group">
+      <label>设备名称</label>
+      <input type="text" id="addName" placeholder="例：客厅插座">
+    </div>
+    <div class="form-group">
+      <label>插座 IP 地址</label>
+      <input type="text" id="addIp" placeholder="例：192.168.1.100">
+    </div>
+    <div class="form-group">
+      <label>设备 Token（32位十六进制）</label>
+      <input type="text" id="addToken" placeholder="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" maxlength="32">
+    </div>
+    <div class="form-group">
+      <label>型号（可选）</label>
+      <input type="text" id="addModel" placeholder="cuco.plug.v3" value="cuco.plug.v3">
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
+      <label class="mini-toggle">
+        <input type="checkbox" id="addAutoConnect">
+        <span class="mini-toggle-slider"></span>
+      </label>
+      <span style="font-size:12px;color:var(--text-secondary)">启动时自动连接此设备</span>
+    </div>
+    <div id="addAlert" class="modal-alert"></div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeAddModal()">取消</button>
+      <button class="btn btn-primary" id="addConfirmBtn" onclick="doAddDevice()">添加并连接</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ RENAME MODAL ══════════ -->
+<div class="modal-overlay" id="renameModal">
+  <div class="modal">
+    <h2>✏️ 重命名设备</h2>
+    <div class="form-group">
+      <label>新名称</label>
+      <input type="text" id="renameInput" placeholder="输入新名称">
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeRenameModal()">取消</button>
+      <button class="btn btn-primary" onclick="doRename()">确认</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ SETTINGS MODAL ══════════ -->
+<div class="modal-overlay" id="settingsModal">
+  <div class="modal">
+    <h2>⚙ 显示设置</h2>
+
+    <div class="setting-row">
+      <div class="setting-label">
+        <span>页面缩放</span>
+        <span>调整整个页面的显示比例</span>
+      </div>
+      <div class="setting-control">
+        <input type="range" id="setZoom" min="50" max="200" step="5" value="150" oninput="onZoomSlider(this.value)">
+        <input type="number" class="setting-num-input" id="setZoomNum" min="50" max="200" step="5" value="150" onchange="onZoomNumChange(this.value)" onkeydown="if(event.key==='Enter'){this.blur();}">
+        <span class="setting-value" id="setZoomVal">150%</span>
+      </div>
+    </div>
+
+    <div class="setting-row">
+      <div class="setting-label">
+        <span>字体大小</span>
+        <span>调整基础文字大小</span>
+      </div>
+      <div class="setting-control">
+        <input type="range" id="setFont" min="11" max="20" step="1" value="14" oninput="onFontSlider(this.value)">
+        <input type="number" class="setting-num-input" id="setFontNum" min="11" max="20" step="1" value="14" onchange="onFontNumChange(this.value)" onkeydown="if(event.key==='Enter'){this.blur();}">
+        <span class="setting-value" id="setFontVal">14px</span>
+      </div>
+    </div>
+
+    <div class="setting-row">
+      <div class="setting-label">
+        <span>紧凑模式</span>
+        <span>减少间距，显示更多内容</span>
+      </div>
+      <div class="setting-control">
+        <label class="mini-toggle">
+          <input type="checkbox" id="setCompact" onchange="onCompactChange(this.checked)">
+          <span class="mini-toggle-slider"></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="setting-row">
+      <div class="setting-label">
+        <span>刷新间隔</span>
+        <span>数据自动刷新的时间间隔</span>
+      </div>
+      <div class="setting-control">
+        <select class="setting-select" id="setPollInterval" onchange="onPollIntervalChange(this.value)">
+          <option value="1000">1 秒</option>
+          <option value="2000" selected>2 秒</option>
+          <option value="3000">3 秒</option>
+          <option value="5000">5 秒</option>
+          <option value="10000">10 秒</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="setting-row">
+      <div class="setting-label">
+        <span>轮询历史时间</span>
+        <span>每次轮询请求的历史时长</span>
+      </div>
+      <div class="setting-control">
+        <select class="setting-select" id="setHistoryMins" onchange="onHistoryMinsChange(this.value)">
+          <option value="5">5 分钟</option>
+          <option value="10" selected>10 分钟</option>
+          <option value="30">30 分钟</option>
+          <option value="60">60 分钟</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="setting-row" style="border-bottom:none; padding-top:16px">
+      <div class="setting-label">
+        <span style="color:var(--text-tertiary); font-weight:400">所有设置自动保存，重启后保留</span>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="resetSettings()">恢复默认</button>
+      <button class="btn btn-primary" onclick="closeSettingsModal()">完成</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════
+// 设置管理（唯一来源：后端 config.json 的 "ui" 节）
+// ═══════════════════════════════════════
+var DEFAULT_SETTINGS = {
+  zoom: 150,
+  fontSize: 14,
+  compact: false,
+  pollInterval: 2000,
+  historyMins: 10
+};
+
+var appSettings = {};
+
+function saveAppSettings() {
+  // 唯一持久化途径：写入后端 config.json
+  try {
+    fetch('/api/settings', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(appSettings)
+    });
+  } catch(e) {}
+}
+
+function applySettings() {
+  // 缩放
+  var zoom = appSettings.zoom || 100;
+  document.body.style.zoom = (zoom / 100).toFixed(2);
+
+  // 字体大小
+  var fs = appSettings.fontSize || 14;
+  document.documentElement.style.setProperty('--font-size-base', fs + 'px');
+
+  // 紧凑模式
+  if (appSettings.compact) {
+    document.body.classList.add('compact');
+  } else {
+    document.body.classList.remove('compact');
+  }
+
+  // 更新控件值（滑块+数字输入框）
+  var zoomSlider = document.getElementById('setZoom');
+  var zoomVal = document.getElementById('setZoomVal');
+  var zoomNum = document.getElementById('setZoomNum');
+  if (zoomSlider) { zoomSlider.value = zoom; }
+  if (zoomVal) { zoomVal.textContent = zoom + '%'; }
+  if (zoomNum) { zoomNum.value = zoom; }
+
+  var fontSlider = document.getElementById('setFont');
+  var fontVal = document.getElementById('setFontVal');
+  var fontNum = document.getElementById('setFontNum');
+  if (fontSlider) { fontSlider.value = fs; }
+  if (fontVal) { fontVal.textContent = fs + 'px'; }
+  if (fontNum) { fontNum.value = fs; }
+
+  var compactChk = document.getElementById('setCompact');
+  if (compactChk) { compactChk.checked = !!appSettings.compact; }
+
+  var pollSel = document.getElementById('setPollInterval');
+  if (pollSel) { pollSel.value = String(appSettings.pollInterval || 2000); }
+
+  var histSel = document.getElementById('setHistoryMins');
+  if (histSel) { histSel.value = String(appSettings.historyMins || 10); }
+}
+
+// ═══ 设置回调（带防抖）═══
+var _zoomTimer = null;
+var _fontTimer = null;
+var _zoomSaveTimer = null;
+var _fontSaveTimer = null;
+
+var _zoomRebuildTimer = null;
+
+function onZoomSlider(val) {
+  val = Math.max(50, Math.min(200, parseInt(val) || 100));
+  appSettings.zoom = val;
+  document.getElementById('setZoomVal').textContent = val + '%';
+  document.getElementById('setZoomNum').value = val;
+  document.body.style.zoom = (val / 100).toFixed(2);
+  // 防抖保存 + 重建图表
+  clearTimeout(_zoomSaveTimer);
+  clearTimeout(_zoomRebuildTimer);
+  _zoomRebuildTimer = setTimeout(function() {
+    createPowerChart();
+    fetchChart();
+  }, 400);
+  _zoomSaveTimer = setTimeout(function() { saveAppSettings(); }, 300);
+}
+
+function onZoomNumChange(val) {
+  val = Math.max(50, Math.min(200, parseInt(val) || 100));
+  document.getElementById('setZoomNum').value = val;
+  document.getElementById('setZoom').value = val;
+  appSettings.zoom = val;
+  document.getElementById('setZoomVal').textContent = val + '%';
+  document.body.style.zoom = (val / 100).toFixed(2);
+  saveAppSettings();
+  // 重建图表以适配新分辨率
+  createPowerChart();
+  fetchChart();
+}
+
+function onFontSlider(val) {
+  val = Math.max(11, Math.min(20, parseInt(val) || 14));
+  appSettings.fontSize = val;
+  document.getElementById('setFontVal').textContent = val + 'px';
+  document.getElementById('setFontNum').value = val;
+  document.documentElement.style.setProperty('--font-size-base', val + 'px');
+  clearTimeout(_fontSaveTimer);
+  _fontSaveTimer = setTimeout(function() { saveAppSettings(); }, 300);
+}
+
+function onFontNumChange(val) {
+  val = Math.max(11, Math.min(20, parseInt(val) || 14));
+  document.getElementById('setFontNum').value = val;
+  document.getElementById('setFont').value = val;
+  appSettings.fontSize = val;
+  document.getElementById('setFontVal').textContent = val + 'px';
+  document.documentElement.style.setProperty('--font-size-base', val + 'px');
+  saveAppSettings();
+}
+
+function onCompactChange(checked) {
+  appSettings.compact = checked;
+  if (checked) {
+    document.body.classList.add('compact');
+  } else {
+    document.body.classList.remove('compact');
+  }
+  saveAppSettings();
+}
+
+function onPollIntervalChange(val) {
+  appSettings.pollInterval = parseInt(val);
+  saveAppSettings();
+  // 如果正在轮询，重新启动
+  if (activeId && devices[activeId] && devices[activeId].connected) {
+    restartPoll();
+  }
+}
+
+function onHistoryMinsChange(val) {
+  appSettings.historyMins = parseInt(val);
+  saveAppSettings();
+  // 立即刷新图表
+  if (activeId && devices[activeId] && devices[activeId].connected) {
+    fetchChart();
+  }
+}
+
+function resetSettings() {
+  appSettings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
+  saveAppSettings();
+  applySettings();
+  log('设置已恢复默认', 'log-info');
+}
+
+function openSettingsModal() {
+  applySettings(); // 确保控件值是最新的
+  document.getElementById('settingsModal').classList.add('show');
+}
+function closeSettingsModal() {
+  document.getElementById('settingsModal').classList.remove('show');
+}
+
+// ═══════════════════════════════════════
+// 状态
+// ═══════════════════════════════════════
+var devices   = {};
+var activeId  = null;
+var pollTimer = null;
+var statsTimer = null;
+var chartRange = '10min';
+
+// ═══════════════════════════════════════
+// Chart.js（Fluent 配色）
+// ═══════════════════════════════════════
+var powerChart = null;
+
+/**
+ * 计算正确的 devicePixelRatio。
+ *
+ * CSS zoom 会把整个 DOM（包括 canvas 容器）等比放大，但 canvas 的
+ * 物理像素不会跟着变，导致图表模糊。
+ * 解决：把 CSS zoom 因子乘进 devicePixelRatio，让 Chart.js 以更高
+ * 分辨率渲染，再被 zoom 缩回来，视觉上就是清晰的。
+ */
+function _getChartDpr() {
+  var cssZoom = parseFloat(document.body.style.zoom) || 1.0;
+  var screenDpr = window.devicePixelRatio || 1;
+  // 乘积再向上取整，避免出现小数 DPR 导致亚像素模糊
+  return Math.ceil(cssZoom * screenDpr);
+}
+
+function createPowerChart() {
+  var canvas = document.getElementById('powerChart');
+  var ctx    = canvas.getContext('2d');
+  if (powerChart) {
+    powerChart.destroy();
+    powerChart = null;
+  }
+  // 强制重置 canvas 尺寸，避免旧的分辨率缓存
+  canvas.width  = 0;
+  canvas.height = 0;
+
+  powerChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: [],
+      datasets: [{
+        label: '功率 (W)',
+        data: [],
+        borderColor: '#005fb8',
+        backgroundColor: 'rgba(0,95,184,0.08)',
+        tension: 0.35,
+        fill: true,
+        pointRadius: 0,
+        pointHoverRadius: 4,
+        pointHoverBackgroundColor: '#005fb8',
+        borderWidth: 2,
+      }]
+    },
+    options: {
+      animation: false,
+      responsive: true,
+      maintainAspectRatio: false,
+      devicePixelRatio: _getChartDpr(),
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#ffffff',
+          titleColor: '#1a1a1a',
+          bodyColor: '#616161',
+          borderColor: '#e0e0e0',
+          borderWidth: 1,
+          cornerRadius: 8,
+          padding: 10,
+          displayColors: false,
+          callbacks: { label: function(c) { return c.parsed.y.toFixed(1) + ' W'; } }
+        }
+      },
+      scales: {
+        x: {
+          ticks: {
+            color: '#8a8a8a',
+            maxTicksLimit: 8,
+            font: { size: 10, family: "'Segoe UI', 'Microsoft YaHei UI', sans-serif" }
+          },
+          grid: { color: '#f0f0f0' },
+          border: { color: '#e0e0e0' },
+        },
+        y: {
+          min: 0,
+          ticks: {
+            color: '#8a8a8a',
+            font: { size: 10, family: "'Segoe UI', 'Microsoft YaHei UI', sans-serif" },
+            callback: function(v) { return v + ' W'; }
+          },
+          grid: { color: '#f0f0f0' },
+          border: { color: '#e0e0e0' },
+        }
+      }
+    }
+  });
+  return powerChart;
+}
+
+// ═══════════════════════════════════════
+// 工具
+// ═══════════════════════════════════════
+function log(msg, cls) {
+  cls = cls || '';
+  var box = document.getElementById('logBox');
+  var d = document.createElement('div');
+  d.className = 'log-line ' + cls;
+  var ts = new Date().toLocaleTimeString('zh-CN', {hour12:false});
+  d.textContent = '[' + ts + '] ' + msg;
+  box.prepend(d);
+  while (box.children.length > 100) box.removeChild(box.lastChild);
+}
+
+function fmtTime(ts, range) {
+  var d = new Date(ts * 1000);
+  if (range === '7d' || range === '24h')
+    return d.toLocaleString('zh-CN', {month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
+  return d.toLocaleTimeString('zh-CN', {hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+
+function showModalAlert(el, msg, ok) {
+  el.className = 'modal-alert ' + (ok ? 'alert-ok' : 'alert-err');
+  el.textContent = msg;
+  el.style.display = 'block';
+  if (ok) setTimeout(function() { el.style.display = 'none'; }, 3000);
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ═══════════════════════════════════════
+// 设备列表
+// ═══════════════════════════════════════
+function renderDeviceList() {
+  var list = document.getElementById('deviceList');
+  list.innerHTML = '';
+  var ids = Object.keys(devices);
+  if (!ids.length) {
+    document.getElementById('emptyState').style.display = 'flex';
+    document.getElementById('devicePanel').style.display = 'none';
+    return;
+  }
+  document.getElementById('emptyState').style.display = 'none';
+  document.getElementById('devicePanel').style.display = 'block';
+
+  ids.forEach(function(did) {
+    var d = devices[did];
+    var el = document.createElement('div');
+    el.className = 'dev-item' + (did === activeId ? ' active' : '');
+    el.id = 'devItem_' + did;
+    var dotCls = d.connected ? 'dev-dot-on' : 'dev-dot-off';
+    var acChecked = d.auto_connect ? 'checked' : '';
+    el.innerHTML =
+      '<div class="dev-name" onclick="switchActive(\'' + escHtml(did) + '\')">' +
+        '<span class="dev-dot ' + dotCls + '"></span>' +
+        escHtml(d.name) +
+      '</div>' +
+      '<div class="dev-sub">' + escHtml(d.ip) + ' · ' + escHtml(d.model||'') + '</div>' +
+      '<span class="dev-pwr" id="devPwr_' + did + '"></span>' +
+      '<div class="dev-auto-row" onclick="event.stopPropagation()">' +
+        '<label class="mini-toggle">' +
+          '<input type="checkbox" ' + acChecked + ' onchange="toggleAutoConnect(\'' + escHtml(did) + '\', this.checked)">' +
+          '<span class="mini-toggle-slider"></span>' +
+        '</label>' +
+        '<label onclick="this.previousElementSibling.querySelector(\'input\').click()">开机自动连接</label>' +
+      '</div>';
+    list.appendChild(el);
+  });
+}
+
+// ═══════════════════════════════════════
+// 自动连接开关
+// ═══════════════════════════════════════
+async function toggleAutoConnect(did, enabled) {
+  try {
+    var res = await fetch('/api/devices/' + encodeURIComponent(did) + '/auto_connect', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({enabled: enabled})
+    });
+    var data = await res.json();
+    if (data.ok) {
+      devices[did].auto_connect = data.auto_connect;
+      log((enabled ? '启用' : '关闭') + '开机自动连接：' + devices[did].name, 'log-info');
+    }
+  } catch(e) { log('设置失败：' + e, 'log-err'); renderDeviceList(); }
+}
+
+// ═══════════════════════════════════════
+// 设备激活切换
+// ═══════════════════════════════════════
+async function switchActive(did) {
+  if (did === activeId) return;
+  if (devices[did] && devices[did].connected) {
+    await fetch('/api/devices/' + encodeURIComponent(did) + '/activate', { method: 'POST' });
+  }
+  activeId = did;
+  renderDeviceList();
+  updatePanel();
+  restartPoll();
+}
+
+// ═══════════════════════════════════════
+// 面板更新
+// ═══════════════════════════════════════
+function updatePanel() {
+  var d = devices[activeId];
+  if (!d) return;
+  document.getElementById('panelTitle').textContent = d.name;
+  var ok = d.connected;
+  document.getElementById('connDot').className = 'dot ' + (ok ? 'dot-ok' : 'dot-idle');
+  document.getElementById('connTxt').textContent = ok ? '已连接' : '未连接';
+  document.getElementById('connectBtn').style.display = ok ? 'none' : '';
+  document.getElementById('disconnectBtn').style.display = ok ? '' : 'none';
+  document.getElementById('switchToggle').disabled = !ok;
+  if (!ok) {
+    ['mPower','mTemp','mEnergy'].forEach(function(id) { document.getElementById(id).textContent = '—'; document.getElementById(id).style.color = ''; });
+    document.getElementById('mPowerStatus').textContent = '等待连接...';
+    document.getElementById('switchLabel').textContent = '—';
+    document.getElementById('switchLabel').style.color = '';
+    if (powerChart) {
+      powerChart.data.labels = [];
+      powerChart.data.datasets[0].data = [];
+      powerChart.update();
+    }
+    document.getElementById('statsGrid').innerHTML = '<div class="stat-empty">连接后自动统计...</div>';
+  }
+}
+
+// ═══════════════════════════════════════
+// 连接 / 断开
+// ═══════════════════════════════════════
+async function doConnectActive() {
+  var did = activeId;
+  if (!did) return;
+  document.getElementById('connectBtn').disabled = true;
+  log('正在连接 ' + devices[did].ip + ' ...', 'log-info');
+  try {
+    var res = await fetch('/api/devices/' + encodeURIComponent(did) + '/connect', { method: 'POST' });
+    var data = await res.json();
+    if (data.ok) {
+      devices[did].connected = true;
+      log('连接成功 → ' + devices[did].ip, 'log-ok');
+      renderDeviceList(); updatePanel(); restartPoll();
+    } else { log('连接失败：' + data.msg, 'log-err'); document.getElementById('connectBtn').disabled = false; }
+  } catch(e) { log('网络错误：' + e, 'log-err'); document.getElementById('connectBtn').disabled = false; }
+}
+
+async function doDisconnectActive() {
+  var did = activeId; if (!did) return;
+  await fetch('/api/devices/' + encodeURIComponent(did) + '/disconnect', { method: 'POST' });
+  devices[did].connected = false;
+  stopPoll(); renderDeviceList(); updatePanel();
+  log('已断开 ' + devices[did].name);
+  await loadDevices();
+}
+
+// ═══════════════════════════════════════
+// 开关控制
+// ═══════════════════════════════════════
+async function doSwitch(on) {
+  log((on ? '开启' : '关闭') + ' 插座...', 'log-info');
+  try {
+    var res = await fetch('/api/switch', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({on: on}) });
+    var data = await res.json();
+    if (data.ok) { log('插座已' + (on ? '开启' : '关闭'), 'log-ok'); }
+    else { log('切换失败：' + data.msg, 'log-err'); document.getElementById('switchToggle').checked = !on; }
+  } catch(e) { log('网络错误：' + e, 'log-err'); }
+}
+
+// ═══════════════════════════════════════
+// 删除设备
+// ═══════════════════════════════════════
+async function doDeleteDevice() {
+  var did = activeId; if (!did) return;
+  if (!confirm('确定删除设备「' + devices[did].name + '」？')) return;
+  await fetch('/api/devices/' + encodeURIComponent(did) + '/delete', { method: 'POST' });
+  delete devices[did]; activeId = null; stopPoll();
+  await loadDevices(); renderDeviceList();
+}
+
+// ═══════════════════════════════════════
+// 添加设备
+// ═══════════════════════════════════════
+function openAddModal() {
+  document.getElementById('addModal').classList.add('show');
+  document.getElementById('addName').focus();
+}
+function closeAddModal() {
+  document.getElementById('addModal').classList.remove('show');
+  document.getElementById('addAlert').style.display = 'none';
+}
+async function doAddDevice() {
+  var name = document.getElementById('addName').value.trim();
+  var ip = document.getElementById('addIp').value.trim();
+  var token = document.getElementById('addToken').value.trim();
+  var model = document.getElementById('addModel').value.trim() || 'cuco.plug.v3';
+  var autoConnect = document.getElementById('addAutoConnect').checked;
+  var alert = document.getElementById('addAlert');
+  if (!ip || !token) { showModalAlert(alert, '请填写 IP 和 Token', false); return; }
+  var btn = document.getElementById('addConfirmBtn');
+  btn.disabled = true; btn.textContent = '连接中...';
+  try {
+    var r1 = await fetch('/api/devices/add', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({name: name || '插座 ' + ip, ip: ip, token: token, model: model}) });
+    var d1 = await r1.json();
+    if (!d1.ok) { showModalAlert(alert, d1.msg, false); return; }
+    var did = d1.id;
+    if (autoConnect) {
+      await fetch('/api/devices/' + encodeURIComponent(did) + '/auto_connect', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({enabled: true}) });
+    }
+    showModalAlert(alert, '正在连接...', true);
+    var r2 = await fetch('/api/devices/' + encodeURIComponent(did) + '/connect', { method: 'POST' });
+    var d2 = await r2.json();
+    if (d2.ok) {
+      closeAddModal(); await loadDevices(); await switchActive(did);
+      log('新设备已添加并连接：' + (name || ip) + (autoConnect ? '（已开启自动连接）' : ''), 'log-ok');
+    } else { showModalAlert(alert, '设备已添加，但连接失败：' + d2.msg, false); await loadDevices(); renderDeviceList(); }
+  } catch(e) { showModalAlert(alert, '错误：' + e, false); }
+  finally { btn.disabled = false; btn.textContent = '添加并连接'; }
+}
+document.querySelectorAll('#addName,#addIp,#addToken,#addModel').forEach(function(el) {
+  el.addEventListener('keydown', function(e) { if(e.key==='Enter') doAddDevice(); });
+});
+
+// ═══════════════════════════════════════
+// 重命名
+// ═══════════════════════════════════════
+function openRenameModal() {
+  if (!activeId) return;
+  document.getElementById('renameInput').value = devices[activeId] ? devices[activeId].name : '';
+  document.getElementById('renameModal').classList.add('show');
+  document.getElementById('renameInput').focus();
+}
+function closeRenameModal() { document.getElementById('renameModal').classList.remove('show'); }
+async function doRename() {
+  var name = document.getElementById('renameInput').value.trim();
+  if (!name || !activeId) return;
+  await fetch('/api/devices/' + encodeURIComponent(activeId) + '/rename', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({name: name}) });
+  devices[activeId].name = name; closeRenameModal(); renderDeviceList();
+  document.getElementById('panelTitle').textContent = name;
+  log('已重命名为：' + name);
+}
+document.getElementById('renameInput').addEventListener('keydown', function(e) { if(e.key==='Enter') doRename(); });
+
+// ═══════════════════════════════════════
+// 加载设备
+// ═══════════════════════════════════════
+async function loadDevices() {
+  for (var retry = 0; retry < 5; retry++) {
+    try {
+      var res = await fetch('/api/devices');
+      var data = await res.json();
+      if (!data.ok) { await new Promise(function(r){setTimeout(r,500);}); continue; }
+      devices = {};
+      data.devices.forEach(function(d) { devices[d.id] = d; });
+      if (!activeId || !(activeId in devices)) {
+        activeId = data.active_id || (data.devices[0] ? data.devices[0].id : null);
+      }
+      renderDeviceList();
+      if (activeId) updatePanel();
+      return;
+    } catch(e) {
+      await new Promise(function(r){setTimeout(r,500);});
+    }
+  }
+}
+
+// ═══════════════════════════════════════
+// 轮询（使用用户设置的间隔）
+// ═══════════════════════════════════════
+function restartPoll() {
+  stopPoll();
+  if (!activeId || !devices[activeId] || !devices[activeId].connected) return;
+  var interval = appSettings.pollInterval || 2000;
+  fetchStatus(); fetchChart(); fetchStats();
+  pollTimer = setInterval(function() { fetchStatus(); fetchChart(); }, interval);
+  statsTimer = setInterval(fetchStats, 30000);
+}
+function stopPoll() { clearInterval(pollTimer); clearInterval(statsTimer); pollTimer = statsTimer = null; }
+
+async function fetchStatus() {
+  try {
+    var data = await fetch('/api/status').then(function(r) { return r.json(); });
+    if (!data.ok || !data.connected) return;
+    var pw = data.power;
+    if (pw !== null && pw !== undefined) {
+      var el = document.getElementById('mPower');
+      el.textContent = pw.toFixed(1);
+      var color = 'var(--text-primary)', status = '正常运行中';
+      if (pw < 1)       { color = 'var(--text-tertiary)'; status = '待机 / 空载'; }
+      else if (pw < 50)  { color = 'var(--green)'; status = '低功耗运行'; }
+      else if (pw >= 500) { color = 'var(--red)'; status = '⚠ 高功率注意'; }
+      el.style.color = color;
+      document.getElementById('mPowerStatus').textContent = status;
+      var pEl = document.getElementById('devPwr_' + activeId);
+      if (pEl) pEl.textContent = pw.toFixed(0) + 'W';
+    }
+    var tmp = data.temperature;
+    if (tmp != null) {
+      var tEl = document.getElementById('mTemp');
+      tEl.textContent = tmp;
+      tEl.style.color = tmp > 60 ? 'var(--red)' : tmp > 45 ? 'var(--yellow)' : '';
+    }
+    var kwh = data.energy_kwh;
+    if (kwh != null) document.getElementById('mEnergy').textContent = kwh.toFixed(3);
+    var on = data.switch;
+    if (on != null) {
+      document.getElementById('switchToggle').checked = on;
+      var lbl = document.getElementById('switchLabel');
+      lbl.textContent = on ? '已开启' : '已关闭';
+      lbl.style.color = on ? 'var(--green)' : 'var(--red)';
+    }
+  } catch(e) {}
+}
+
+async function fetchChart() {
+  try {
+    var pts, url;
+    var mins = appSettings.historyMins || 10;
+    if (chartRange === '10min') {
+      url = '/api/power_history?id=' + encodeURIComponent(activeId) + '&mins=' + mins;
+    } else {
+      var hoursMap = {'1h':1,'6h':6,'24h':24,'7d':168};
+      url = '/api/power_long?id=' + encodeURIComponent(activeId) + '&hours=' + (hoursMap[chartRange]||1);
+    }
+    var data = await fetch(url).then(function(r) { return r.json(); });
+    if (!data.ok || !data.history || !data.history.length) return;
+    pts = data.history;
+    var MAX_DISPLAY = 300;
+    if (pts.length > MAX_DISPLAY) {
+      var step = Math.ceil(pts.length / MAX_DISPLAY);
+      pts = pts.filter(function(_,i) { return i % step === 0; });
+    }
+    var labels = pts.map(function(p) { return fmtTime(p.t, chartRange); });
+    var vals = pts.map(function(p) { return p.w; });
+    powerChart.data.labels = labels;
+    powerChart.data.datasets[0].data = vals;
+    var maxW = Math.max.apply(null, vals.concat([1]));
+    powerChart.options.scales.y.max = Math.ceil(maxW * 1.2 / 10) * 10;
+    powerChart.update();
+  } catch(e) {}
+}
+
+async function fetchStats() {
+  try {
+    var data = await fetch('/api/power_stats?id=' + encodeURIComponent(activeId)).then(function(r) { return r.json(); });
+    if (!data.ok) return;
+    var stats = data.stats;
+    var grid = document.getElementById('statsGrid');
+    var PERIODS = [
+      { key: '10min', label: '过去10分钟', icon: '⏱' },
+      { key: '1h',    label: '过去1小时',  icon: '🕐' },
+      { key: '6h',    label: '过去6小时',  icon: '📆' },
+      { key: '24h',   label: '过去24小时', icon: '📅' },
+      { key: '7d',    label: '过去7天',    icon: '📊' },
+    ];
+    var cards = PERIODS.map(function(p) {
+      var s = stats[p.key];
+      if (!s) return '<div class="stat-card"><div class="stat-title">' + p.icon + ' ' + p.label + '</div><div class="stat-empty">暂无数据</div></div>';
+      return '<div class="stat-card"><div class="stat-title">' + p.icon + ' ' + p.label + '</div>' +
+        '<div class="stat-row"><span class="stat-key">最高</span><span class="stat-v max">' + s.max + ' W</span></div>' +
+        '<div class="stat-row"><span class="stat-key">最低</span><span class="stat-v min">' + s.min + ' W</span></div>' +
+        '<div class="stat-row"><span class="stat-key">平均</span><span class="stat-v avg">' + s.avg + ' W</span></div>' +
+        '<div class="stat-row"><span class="stat-key">样本数</span><span class="stat-v" style="color:var(--text-secondary)">' + s.count + '</span></div></div>';
+    }).join('');
+    grid.innerHTML = cards || '<div class="stat-empty">暂无统计数据</div>';
+  } catch(e) {}
+}
+
+// ═══════════════════════════════════════
+// 图表时间范围
+// ═══════════════════════════════════════
+function setChartRange(btn, range) {
+  chartRange = range;
+  document.querySelectorAll('.chart-tab').forEach(function(t) { t.classList.remove('active'); });
+  btn.classList.add('active');
+  if (powerChart) {
+    powerChart.data.labels = [];
+    powerChart.data.datasets[0].data = [];
+    powerChart.update();
+  }
+  fetchChart();
+}
+
+// 点击外部关闭模态框
+document.querySelectorAll('.modal-overlay').forEach(function(overlay) {
+  overlay.addEventListener('click', function(e) { if (e.target === overlay) overlay.classList.remove('show'); });
+});
+// 禁用右键
+document.addEventListener('contextmenu', function(e) { e.preventDefault(); });
+
+// ═══════════════════════════════════════
+// 初始化
+// ═══════════════════════════════════════
+(async function() {
+  // 先创建图表（此时 zoom 默认 1.0，下面 applySettings 后会重建）
+  createPowerChart();
+
+  // 从后端 config.json 加载 UI 设置
+  try {
+    var sRes  = await fetch('/api/settings');
+    var sData = await sRes.json();
+    if (sData.ok && sData.settings && Object.keys(sData.settings).length > 0) {
+      appSettings = sData.settings;
+    }
+  } catch(e) {}
+
+  // 合并默认值（后端没有的 key 用默认值补齐）
+  for (var key in DEFAULT_SETTINGS) {
+    if (appSettings[key] === undefined) {
+      appSettings[key] = DEFAULT_SETTINGS[key];
+    }
+  }
+
+  // 应用设置（含 zoom），然后重建图表以获得正确 DPR
+  applySettings();
+  createPowerChart();   // zoom 已生效，此次 DPR 计算正确
+
+  await loadDevices();
+
+  // 等待自动连接后台线程完成（最多 8 秒，每 500ms 检查一次）
+  var needWait = false;
+  for (var did in devices) {
+    if (devices[did].auto_connect && !devices[did].connected) { needWait = true; break; }
+  }
+  if (needWait) {
+    for (var w = 0; w < 16; w++) {
+      await new Promise(function(r) { setTimeout(r, 500); });
+      await loadDevices();
+      if (activeId && devices[activeId] && devices[activeId].connected) break;
+    }
+  }
+
+  if (activeId && devices[activeId] && devices[activeId].connected) {
+    restartPoll();
+    log('已恢复连接 → ' + devices[activeId].ip, 'log-ok');
+  } else if (activeId) {
+    log('设备 ' + (devices[activeId] ? devices[activeId].name : activeId) + ' 已保存，点击「连接」开始', 'log-info');
+  }
+})();
+</script>
+</body>
+</html>
