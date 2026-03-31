@@ -12,6 +12,7 @@
 - ✅ **系统托盘**：最小化到托盘，方便后台运行
 
 ## 🚀 快速安装
+IP，token获取：
 **项目地址**: [Xiaomi-cloud-tokens-extractor](https://github.com/PiotrMachowski/Xiaomi-cloud-tokens-extractor)
 
 **下载**: 前往releases(https://github.com/cxhoyo/mijia_plug/releases)
